@@ -749,6 +749,19 @@ class ProcessBuilder {
     }
 
     /**
+     * Newer versions (ex. 26.3) load natives from a subdirectory of the natives directory,
+     * declared as -Djava.library.path=${natives_directory}/java in the version manifest.
+     *
+     * @param {string} tempNativePath The natives directory.
+     * @returns {string} The directory into which native libraries must be extracted.
+     */
+    _resolveNativeExtractPath(tempNativePath){
+        const prefix = '-Djava.library.path=${natives_directory}'
+        const arg = this.vanillaManifest.arguments?.jvm?.find(a => typeof a === 'string' && a.startsWith(prefix))
+        return arg != null ? path.join(tempNativePath, arg.substring(prefix.length)) : tempNativePath
+    }
+
+    /**
      * Resolve the libraries defined by Mojang's version data. This method will also extract
      * native libraries and point to the correct location for its classpath.
      *
@@ -762,7 +775,8 @@ class ProcessBuilder {
         const libs = {}
 
         const libArr = this.vanillaManifest.libraries
-        fs.ensureDirSync(tempNativePath)
+        const extractPath = this._resolveNativeExtractPath(tempNativePath)
+        fs.ensureDirSync(extractPath)
         for(let i=0; i<libArr.length; i++){
             const lib = libArr[i]
             if(isLibraryCompatible(lib.rules, lib.natives)){
@@ -794,7 +808,7 @@ class ProcessBuilder {
 
                         // Extract the file.
                         if(!shouldExclude){
-                            fs.writeFile(path.join(tempNativePath, fileName), zipEntries[i].getData(), (err) => {
+                            fs.writeFile(path.join(extractPath, fileName), zipEntries[i].getData(), (err) => {
                                 if(err){
                                     logger.error('Error while extracting native library:', err)
                                 }
@@ -845,7 +859,7 @@ class ProcessBuilder {
 
                         // Extract the file.
                         if(!shouldExclude){
-                            fs.writeFile(path.join(tempNativePath, extractName), zipEntries[i].getData(), (err) => {
+                            fs.writeFile(path.join(extractPath, extractName), zipEntries[i].getData(), (err) => {
                                 if(err){
                                     logger.error('Error while extracting native library:', err)
                                 }
